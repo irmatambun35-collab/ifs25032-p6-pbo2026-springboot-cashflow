@@ -1,0 +1,8 @@
+package org.delcom.ifs25032springbootcashflow.domain.repository;
+
+import org.delcom.ifs25032springbootcashflow.domain.entity.User;
+import java.util.Optional;
+
+public interface IUserRepository extends IRepository<User, Integer> {
+    Optional<User> findByUsername(String username);
+}
