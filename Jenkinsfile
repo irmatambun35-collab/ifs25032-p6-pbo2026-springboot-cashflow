@@ -211,7 +211,7 @@ pipeline {
         // ============================================================
         // PACKAGE APPLICATION (Spring Boot JAR)
         // ============================================================
-                stage('Package Application') {
+        stage('Package Application') {
             agent {
                 docker {
                     image 'eclipse-temurin:25-jdk'
@@ -228,6 +228,9 @@ pipeline {
                     echo "       CREATING APPLICATION PACKAGE"
                     echo "======================================"
 
+                    apt-get update -qq
+                    apt-get install -y -qq zip unzip git >/dev/null
+
                     rm -f latest-app.zip app.jar
 
                     # Ambil fat JAR Spring Boot (abaikan *.jar.original)
@@ -241,28 +244,17 @@ pipeline {
                     echo "Using JAR: $JAR"
                     cp "$JAR" app.jar
 
-                    # ZIP berisi file project (tanpa .git, target, node_modules, .env,
-                    # dan file hasil build) ditambah JAR hasil build.
-                    # Memakai 'jar' bawaan JDK karena apt-get tidak bisa akses internet.
-                    find . -type f \\
-                        -not -path './.git/*' \\
-                        -not -path './target/*' \\
-                        -not -path './node_modules/*' \\
-                        -not -path './.trivy-cache/*' \\
-                        -not -name '.env' \\
-                        -not -name 'latest-app.zip' \\
-                        -not -name 'app.jar' \\
-                        -not -name 'trivy-results.sarif' \\
-                        | cut -c3- > /tmp/zip-files.txt
-                    echo "$JAR" >> /tmp/zip-files.txt
-
-                    jar --create --file latest-app.zip --no-manifest @/tmp/zip-files.txt
+                    # ZIP bersih seperti hasil clone GitHub (hanya file tracked),
+                    # lalu tambahkan JAR hasil build di target/ agar deploy zip
+                    # berperilaku sama dengan deploy git.
+                    git -c safe.directory="$PWD" archive --format=zip --output=latest-app.zip HEAD
+                    zip -q latest-app.zip "$JAR"
 
                     echo "=== Application Package Created ==="
                     ls -lh latest-app.zip app.jar
 
                     echo "=== Package Content ==="
-                    jar tf latest-app.zip
+                    unzip -l latest-app.zip
                 '''
             }
         }
